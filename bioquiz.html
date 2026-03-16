@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioQuiz</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Arial, sans-serif;
+    background: #f5f5f5;
+    display: flex;
+    justify-content: center;
+    padding: 30px 16px;
+    min-height: 100vh;
+  }
+  .container {
+    background: #fff;
+    border-radius: 10px;
+    padding: 30px;
+    max-width: 600px;
+    width: 100%;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 6px; }
+  .subtitle { color: #777; font-size: 0.9rem; margin-bottom: 24px; }
+  .progress-text { font-size: 0.85rem; color: #555; margin-bottom: 6px; }
+  .bar-track { background: #eee; border-radius: 99px; height: 6px; margin-bottom: 20px; }
+  .bar-fill { background: #2d6a4f; height: 6px; border-radius: 99px; transition: width 0.4s; }
+  .question { font-size: 1rem; font-weight: bold; margin-bottom: 18px; line-height: 1.5; }
+  .options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+  .opt {
+    padding: 12px 16px;
+    border: 1.5px solid #ddd;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    background: #fff;
+    text-align: left;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .opt:hover:not(:disabled) { background: #f0f8f4; border-color: #2d6a4f; }
+  .opt.correct { background: #e8f5ef; border-color: #2d6a4f; font-weight: 600; }
+  .opt.wrong { background: #fdf0ee; border-color: #c1392b; }
+  .opt:disabled { cursor: default; }
+  .feedback {
+    font-size: 0.9rem;
+    padding: 10px 14px;
+    border-radius: 7px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok { background: #e8f5ef; color: #2d6a4f; }
+  .feedback.no { background: #fdf0ee; color: #c1392b; }
+  .btn {
+    background: #222;
+    color: #fff;
+    border: none;
+    border-radius: 7px;
+    padding: 11px 24px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  .btn:hover { background: #2d6a4f; }
+  .result { text-align: center; padding: 10px 0; }
+  .result .big { font-size: 3rem; font-weight: bold; margin-bottom: 8px; }
+  .result p { color: #555; margin-bottom: 20px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div id="welcome">
+    <h1>BioQuiz</h1>
+    <p class="subtitle">Selaginella tamariscina · Network Pharmacology · NSCLC</p>
+    <p style="margin-bottom:24px; color:#444; line-height:1.6;">10 multiple-choice questions on network pharmacology, bioinformatics tools, and phytochemical research.</p>
+    <button class="btn" onclick="start()">Start Quiz</button>
+  </div>
+
+  <div id="quiz" class="hidden">
+    <div class="progress-text" id="progText">Question 1 of 10</div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:10%"></div></div>
+    <div class="question" id="qText"></div>
+    <div class="options" id="opts"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="btn hidden" id="nextBtn" onclick="next()">Next</button>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="result">
+      <div class="big" id="finalScore"></div>
+      <p id="finalMsg"></p>
+      <button class="btn" onclick="restart()">Try Again</button>
+    </div>
+  </div>
+
+</div>
+<script>
+const questions = [
+  { q: "What was the main aim of the study involving Selaginella tamariscina?", opts: ["To synthesize new anticancer drugs","To identify molecular mechanisms against NSCLC using network pharmacology","To perform clinical trials on lung cancer patients","To study bacterial resistance"], a: 1 },
+  { q: "Non-small cell lung cancer (NSCLC) accounts for approximately what percentage of all lung cancer cases?", opts: ["40%","60%","80–85%","30%"], a: 2 },
+  { q: "Which computational approach integrates systems biology and bioinformatics to study drug-target interactions?", opts: ["Molecular cloning","Network pharmacology","Western blotting","PCR analysis"], a: 1 },
+  { q: "Which database was used to obtain the chemical structures of active compounds?", opts: ["KEGG","PubChem","STRING","OMIM"], a: 1 },
+  { q: "Which of the following phytochemicals was identified as an important compound in the study?", opts: ["Apigenin","Curcumin","Nicotine","Caffeine"], a: 0 },
+  { q: "Which software was used to construct and analyze the compound-target network?", opts: ["AutoDock","Cytoscape","PyMOL","MATLAB"], a: 1 },
+  { q: "Which of the following genes was identified as a key therapeutic target in NSCLC?", opts: ["AKT1","BRCA1","TP53","MYC"], a: 0 },
+  { q: "Which analysis was used to identify biological pathways related to the target genes?", opts: ["KEGG pathway enrichment analysis","SDS-PAGE","Gel electrophoresis","ELISA"], a: 0 },
+  { q: "What technique was used to predict interactions between phytochemicals and target proteins?", opts: ["Molecular docking","PCR amplification","Southern blotting","Cell culture"], a: 0 },
+  { q: "Which compound showed the highest binding affinity with AKT1 protein in the docking analysis?", opts: ["Apigenin","Isocryptomerin","Heveaflavone","Cryptomerin B"], a: 1 }
+];
+
+let cur = 0, score = 0, done = false;
+
+function start() {
+  show('quiz'); cur = 0; score = 0; load();
+}
+
+function load() {
+  done = false;
+  const q = questions[cur];
+  document.getElementById('progText').textContent = `Question ${cur+1} of 10`;
+  document.getElementById('barFill').style.width = `${(cur+1)*10}%`;
+  document.getElementById('qText').textContent = q.q;
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback'; fb.textContent = '';
+  document.getElementById('nextBtn').classList.add('hidden');
+  const opts = document.getElementById('opts');
+  opts.innerHTML = '';
+  q.opts.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.textContent = `${['A','B','C','D'][i]}. ${o}`;
+    b.onclick = () => pick(i);
+    opts.appendChild(b);
+  });
+}
+
+function pick(i) {
+  if (done) return;
+  done = true;
+  const q = questions[cur];
+  const btns = document.querySelectorAll('.opt');
+  btns.forEach(b => b.disabled = true);
+  btns[q.a].classList.add('correct');
+  const fb = document.getElementById('feedback');
+  if (i === q.a) {
+    score++;
+    fb.className = 'feedback show ok';
+    fb.textContent = '✓ Correct!';
+  } else {
+    btns[i].classList.add('wrong');
+    fb.className = 'feedback show no';
+    fb.textContent = `✗ Wrong. Correct answer: ${['A','B','C','D'][q.a]}`;
+  }
+  const nb = document.getElementById('nextBtn');
+  nb.classList.remove('hidden');
+  nb.textContent = cur === 9 ? 'See Results' : 'Next';
+}
+
+function next() {
+  cur++;
+  if (cur >= 10) {
+    show('result');
+    document.getElementById('finalScore').textContent = `${score}/10`;
+    const msgs = ['Keep studying!','Not bad, keep going!','Good job!','Excellent!'];
+    document.getElementById('finalMsg').textContent = msgs[score <= 3 ? 0 : score <= 6 ? 1 : score <= 8 ? 2 : 3];
+  } else { load(); }
+}
+
+function restart() { show('welcome'); }
+
+function show(id) {
+  ['welcome','quiz','result'].forEach(s =>
+    document.getElementById(s).classList.toggle('hidden', s !== id)
+  );
+}
+</script>
+</body>
+</html>
